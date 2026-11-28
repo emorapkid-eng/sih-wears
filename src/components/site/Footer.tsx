@@ -1,0 +1,14 @@
+import { Link } from "@tanstack/react-router";
+import { Instagram, Music2 } from "lucide-react";
+import { Facebook, Mail, Youtube } from "lucide-react";
+import logo from "@/assets/sih-logo.png";
+import { SocialIcon, type SocialBrand } from "@/components/site/SocialIcon";
+const shop=[["All Products","/shop"],["Hoodies","/hoodies"],["Shirts","/shirts"],["Pants","/pants"],["Caps","/caps"]] as const;
+const socials=[
+  [Instagram,"Instagram","https://www.instagram.com/sih.wears.official","instagram"],
+  [Facebook,"Facebook","https://www.facebook.com/SIHWearsofficial","facebook"],
+  [Youtube,"YouTube","https://www.youtube.com/@sihwears","youtube"],
+  [Music2,"TikTok","https://www.tiktok.com/@sih.wears.official","tiktok"],
+] as const satisfies readonly (readonly [typeof Instagram, string, string, SocialBrand])[];
+export function Footer(){return <footer className="border-t-2 border-contrast-foreground bg-contrast text-contrast-foreground"><div className="page-shell grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]"><div><img src={logo} alt="SIH WEARS" className="h-16 w-auto invert"/><p className="mt-5 max-w-sm text-sm font-medium leading-6 text-contrast-foreground/70">Premium essentials for modern men. Built for style, quality and individuality.</p><div className="mt-6 flex flex-wrap gap-2">{socials.map(([Icon,label,href,brand])=><SocialIcon key={label} icon={Icon} label={label} href={href} brand={brand} tone="dark" size={15}/>)}<SocialIcon icon={Mail} label="Email" href="mailto:sih.wears@gmail.com" brand="mail" tone="dark" size={15}/></div></div><FooterGroup title="Shop" links={shop}/><FooterGroup title="Information" links={[["About","/about"],["Contact","/contact"],["Cart","/cart"],["Checkout","/checkout"]]}/><div><h3 className="text-xs font-bold uppercase">We accept</h3><div className="mt-5 flex flex-wrap gap-2"><span className="border border-contrast-foreground/50 px-3 py-2 text-[0.65rem] font-bold uppercase">Cash on Delivery</span><span className="border border-contrast-foreground/50 px-3 py-2 text-[0.65rem] font-bold uppercase">NayaPay</span></div><p className="mt-5 text-sm text-contrast-foreground/70">3-day returns on unworn items.</p></div></div><div className="border-t border-contrast-foreground/30"><div className="page-shell flex flex-col gap-2 py-5 text-[0.65rem] font-bold uppercase text-contrast-foreground/60 sm:flex-row sm:justify-between"><p>© 2026 SIH WEARS</p><p>Wear Your Style</p></div></div></footer>}
+function FooterGroup({title,links}:{title:string;links:readonly (readonly [string,string])[]}){return <div><h3 className="text-xs font-bold uppercase">{title}</h3><ul className="mt-5 space-y-3">{links.map(([label,to])=><li key={to}><Link to={to} className="text-sm font-medium text-contrast-foreground/70 transition hover:text-contrast-foreground">{label}</Link></li>)}</ul></div>}
