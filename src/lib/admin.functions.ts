@@ -91,8 +91,17 @@ export const adminSaveProduct = createServerFn({ method: "POST" })
     };
 
     if (data.id) {
-      const { error } = await supabaseAdmin.from("products").update(row).eq("id", data.id);
+      const { data: updated, error } = await supabaseAdmin
+        .from("products")
+        .update(row)
+        .eq("id", data.id)
+        .select();
       if (error) throw new Error(error.message);
+      if (!updated || updated.length === 0) {
+        throw new Error(
+          "Update failed: 0 rows modified. This occurs when SUPABASE_SERVICE_ROLE_KEY is missing or invalid in Vercel environment variables, so database write permissions are blocked by Row Level Security (RLS)."
+        );
+      }
       return { ok: true as const, id: data.id };
     }
 
@@ -116,8 +125,15 @@ export const adminDeleteProduct = createServerFn({ method: "POST" })
     const { requireAdmin } = await import("./admin-session.server");
     requireAdmin();
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.from("products").delete().eq("id", data.id);
+    const { data: deleted, error } = await supabaseAdmin
+      .from("products")
+      .delete()
+      .eq("id", data.id)
+      .select();
     if (error) throw new Error(error.message);
+    if (!deleted || deleted.length === 0) {
+      throw new Error("Delete failed: permission denied. Check SUPABASE_SERVICE_ROLE_KEY.");
+    }
     return { ok: true as const };
   });
 
