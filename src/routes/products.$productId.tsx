@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ProductGrid, Shell, meta } from "@/components/site/Shell";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/cart";
-import { cardImage, categoryName, formatPrice, isComingSoon } from "@/lib/shop";
+import { cardImage, categoryName, formatPrice, isComingSoon, productSizes, HOODIE_SIZE_DETAILS, sizeLabel } from "@/lib/shop";
 import { useProducts } from "@/lib/products-context";
 import { listProducts } from "@/lib/products.functions";
 
@@ -39,8 +39,15 @@ function ProductPage() {
   const { product } = Route.useLoaderData();
   const { add } = useCart();
   const [qty, setQty] = useState(1);
+  const sizes = productSizes(product);
+  const [selectedSize, setSelectedSize] = useState<string>(sizes[1] || sizes[0] || "M");
   const all = useProducts();
   const related = all.filter((p) => p.id !== product.id && p.category === product.category).concat(all.filter((p) => p.category !== product.category)).slice(0, 4);
+
+  const handleAddToCart = () => {
+    add(product.id, qty, sizes.length > 0 ? selectedSize : undefined);
+  };
+
   return (
     <Shell>
       <div className="page-shell pt-6 text-[0.65rem] uppercase tracking-[0.12em] text-muted-foreground">
@@ -55,13 +62,48 @@ function ProductPage() {
           <p className="eyebrow mt-5">{categoryName(product.category)}</p>
           <h1 className="mt-2 text-3xl font-semibold uppercase leading-tight sm:text-4xl">{product.name}</h1>
           <p className="mt-4 text-xl font-medium">{isComingSoon(product)?"Coming soon — Drop 02":formatPrice(product.price)}</p>
+
+          {sizes.length > 0 && (
+            <div className="mt-6 border-t border-border pt-6">
+              <div className="flex items-center justify-between">
+                <label className="eyebrow text-foreground">Select Size</label>
+                <span className="text-[0.68rem] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                  {sizeLabel(selectedSize)}
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-4 gap-2 sm:max-w-md">
+                {HOODIE_SIZE_DETAILS.map(({ key, label, short }) => {
+                  const active = selectedSize === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSelectedSize(key)}
+                      className={`flex flex-col items-center justify-center border py-2.5 px-2 transition-all ${
+                        active
+                          ? "border-foreground bg-foreground text-background shadow-sm"
+                          : "border-foreground/30 bg-background text-foreground hover:border-foreground"
+                      }`}
+                      aria-pressed={active}
+                    >
+                      <span className="text-sm font-black uppercase tracking-wider">{short}</span>
+                      <span className={`text-[0.62rem] font-medium tracking-tight ${active ? "text-background/80" : "text-muted-foreground"}`}>
+                        {label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <div className="flex h-12 items-center justify-between border sm:w-36">
               <Button variant="ghost" size="icon" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease quantity"><Minus size={14} /></Button>
               <span className="text-sm">{qty}</span>
               <Button variant="ghost" size="icon" onClick={() => setQty((q) => q + 1)} aria-label="Increase quantity"><Plus size={14} /></Button>
             </div>
-            <Button size="lg" className="h-12 flex-1" disabled={isComingSoon(product)} onClick={() => add(product.id, qty)}>{isComingSoon(product) ? "Coming Soon" : "Add to Cart"}</Button>
+            <Button size="lg" className="h-12 flex-1" disabled={isComingSoon(product)} onClick={handleAddToCart}>{isComingSoon(product) ? "Coming Soon" : "Add to Cart"}</Button>
           </div>
           <ul className="mt-8 space-y-3 border-t pt-6 text-sm text-muted-foreground">
             <li className="flex items-center gap-3"><Truck size={18} strokeWidth={1.4} /> Cash on Delivery or NayaPay</li>

@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Shell, meta } from "@/components/site/Shell";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/cart";
-import { STORE, categoryName, formatPrice } from "@/lib/shop";
+import { STORE, categoryName, formatPrice, HOODIE_SIZE_DETAILS, sizeLabel } from "@/lib/shop";
 import { createOrder } from "@/lib/orders.functions";
 
 export const Route = createFileRoute("/checkout")({
-  head: () => meta("Checkout — SIH WEARS", "Complete your SIH Wears order with cash on delivery or NayaPay. Confirmed over WhatsApp."),
+  head: () => meta("Checkout — SIH WEARS", "Complete your SIH WEARS order with cash on delivery or NayaPay. Confirmed over WhatsApp."),
   component: Checkout,
 });
 
@@ -25,12 +25,14 @@ function SectionHeading({ number, title }: { number: string; title: string }) {
 }
 
 function Checkout() {
-  const { items, subtotal, setQty, remove, clear } = useCart();
+  const { items, subtotal, setQty, setSize, remove, clear } = useCart();
   const [form, setForm] = useState({ name: "", phone: "", city: "", address: "" });
   const [payment, setPayment] = useState<Payment>("COD");
   const [location, setLocation] = useState("");
   const [locStatus, setLocStatus] = useState("");
   const [error, setError] = useState("");
+
+  const hoodieItems = items.filter((item) => item.product.category === "hoodies");
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -56,14 +58,19 @@ function Checkout() {
     if (items.length === 0) return setError("Your cart is empty.");
     if (!form.name || !form.phone || !form.city || !form.address) return setError("Please fill in all the fields.");
     setError("");
+
     const lines = [
       "*NEW ORDER — SIH WEARS*", "",
       `*Name:* ${form.name}`, `*Phone:* ${form.phone}`, `*City:* ${form.city}`, `*Address:* ${form.address}`,
       location ? `*Location:* ${location}` : "", "", "*Items*",
-      ...items.map(({ product, qty }) => `• ${product.name} (${categoryName(product.category)}) × ${qty} — ${formatPrice(product.price * qty)}`),
+      ...items.map(({ product, qty, size }) => {
+        const sizeStr = product.category === "hoodies" ? ` [Size: ${sizeLabel(size || "M")}]` : "";
+        return `• ${product.name} (${categoryName(product.category)})${sizeStr} × ${qty} — ${formatPrice(product.price * qty)}`;
+      }),
       "", `*Subtotal:* ${formatPrice(subtotal)}`, `*Shipping:* ${formatPrice(shipping)}`, codFee ? `*COD charges:* ${formatPrice(codFee)}` : "", `*Total:* ${formatPrice(total)}`,
       `*Payment:* ${payment === "COD" ? "Cash on Delivery" : `NayaPay (${STORE.nayapayNumber})`}`,
     ].filter(Boolean);
+
     void createOrder({
       data: {
         name: form.name,
@@ -72,10 +79,14 @@ function Checkout() {
         address: form.address,
         location,
         payment,
-        items: items.map(({ product, qty }) => ({ name: product.name, qty, price: product.price })),
+        items: items.map(({ product, qty, size }) => {
+          const sizeStr = product.category === "hoodies" ? ` (Size: ${sizeLabel(size || "M")})` : "";
+          return { name: `${product.name}${sizeStr}`, qty, price: product.price };
+        }),
         total,
       },
     }).catch(() => undefined);
+
     const url = `https://wa.me/${STORE.whatsappNumber}?text=${encodeURIComponent(lines.join("\n"))}`;
     const w = window.open(url, "_blank", "noopener,noreferrer");
     if (!w) { window.location.href = url; return; }
@@ -111,7 +122,53 @@ function Checkout() {
                   <input id={k} type={type} value={form[k]} onChange={set(k)} className={inputCls} />
                 </div>
               ))}
+
+              {hoodieItems.length > 0 && (
+                <div className="sm:col-span-2 border-2 border-foreground bg-soft p-4 sm:p-5 mt-2">
+                  <div className="flex items-center justify-between">
+                    <label className="eyebrow text-foreground">Select Hoodie Size</label>
+                    <span className="text-[0.65rem] font-bold uppercase tracking-wider text-muted-foreground">
+                      Small, Medium, Large, Extra Large
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Select or confirm your required size before completing delivery details:
+                  </p>
+                  <div className="mt-4 space-y-3">
+                    {hoodieItems.map((item) => (
+                      <div key={item.lineKey} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-foreground/20 pt-3">
+                        <div>
+                          <p className="text-xs font-extrabold uppercase">{item.product.name}</p>
+                          <p className="text-[0.68rem] text-muted-foreground font-semibold">
+                            Selected size: <span className="text-foreground">{sizeLabel(item.size || "M")}</span>
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-center">
+                          {HOODIE_SIZE_DETAILS.map(({ key, label, short }) => {
+                            const active = (item.size || "M") === key;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => setSize(item.lineKey, key)}
+                                className={`h-9 px-3 text-xs font-bold uppercase border transition-all ${
+                                  active
+                                    ? "border-foreground bg-foreground text-background shadow-sm"
+                                    : "border-foreground/40 bg-background text-foreground hover:border-foreground"
+                                }`}
+                              >
+                                {short} <span className="text-[0.68rem] font-normal">({label})</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+
             <div className="mt-5 border border-foreground p-4 sm:flex sm:items-center sm:justify-between sm:gap-5">
               <div>
                 <p className="text-xs font-bold uppercase">Pin your delivery location</p>
@@ -160,20 +217,48 @@ function Checkout() {
             {items.length === 0 && (
               <p className="py-10 text-sm text-muted-foreground">Your cart is empty. <Link to="/shop" className="font-bold text-foreground underline underline-offset-4">Browse the collection</Link>.</p>
             )}
-            {items.map(({ product, qty }) => (
-              <div key={product.id} className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-4 border-b border-foreground py-5">
+            {items.map(({ product, qty, size, lineKey }) => (
+              <div key={lineKey} className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-4 border-b border-foreground py-5">
                 <img src={product.image} alt={product.name} className="aspect-[4/5] w-full border border-foreground object-cover" />
                 <div className="flex min-w-0 flex-col">
                   <p className="text-[0.65rem] font-bold uppercase text-muted-foreground">{categoryName(product.category)}</p>
                   <p className="mt-1 text-sm font-extrabold uppercase leading-tight">{product.name}</p>
+
+                  {product.category === "hoodies" && (
+                    <div className="mt-2">
+                      <p className="text-[0.65rem] font-bold uppercase tracking-wider text-muted-foreground">
+                        Size: <span className="text-foreground">{sizeLabel(size || "M")}</span>
+                      </p>
+                      <div className="mt-1 flex items-center gap-1">
+                        {HOODIE_SIZE_DETAILS.map(({ key, short }) => {
+                          const active = (size || "M") === key;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setSize(lineKey, key)}
+                              className={`h-6 w-7 border text-[0.65rem] font-black uppercase transition-all ${
+                                active
+                                  ? "border-foreground bg-foreground text-background"
+                                  : "border-foreground/30 bg-background text-foreground hover:border-foreground"
+                              }`}
+                            >
+                              {short}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <p className="mt-2 text-sm font-extrabold">{formatPrice(product.price)}</p>
                   <div className="mt-auto flex items-end justify-between gap-3 pt-3">
                     <div className="flex h-8 items-center border border-foreground bg-background">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setQty(product.id, qty - 1)} aria-label="Decrease quantity"><Minus size={12} /></Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setQty(lineKey, qty - 1)} aria-label="Decrease quantity"><Minus size={12} /></Button>
                       <span className="w-7 text-center text-xs font-bold">{qty}</span>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setQty(product.id, qty + 1)} aria-label="Increase quantity"><Plus size={12} /></Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setQty(lineKey, qty + 1)} aria-label="Increase quantity"><Plus size={12} /></Button>
                     </div>
-                    <Button variant="link" size="sm" onClick={() => remove(product.id)} className="h-auto p-0 text-[0.62rem] text-muted-foreground">Remove</Button>
+                    <Button variant="link" size="sm" onClick={() => remove(lineKey)} className="h-auto p-0 text-[0.62rem] text-muted-foreground">Remove</Button>
                   </div>
                 </div>
               </div>

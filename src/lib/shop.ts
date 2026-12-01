@@ -45,6 +45,30 @@ export type Product = {
   tag?: string;
 };
 
+export const HOODIE_SIZES = ["S", "M", "L", "XL"] as const;
+export type HoodieSize = (typeof HOODIE_SIZES)[number];
+
+export const HOODIE_SIZE_DETAILS = [
+  { key: "S", label: "Small", short: "S" },
+  { key: "M", label: "Medium", short: "M" },
+  { key: "L", label: "Large", short: "L" },
+  { key: "XL", label: "Extra Large", short: "XL" },
+] as const;
+
+export const sizeLabel = (s?: string) => {
+  switch (s) {
+    case "S": return "Small (S)";
+    case "M": return "Medium (M)";
+    case "L": return "Large (L)";
+    case "XL": return "Extra Large (XL)";
+    default: return s || "";
+  }
+};
+
+/** Returns available sizes for a product. Only hoodies have sizes. */
+export const productSizes = (p: Pick<Product, "category">): string[] =>
+  p.category === "hoodies" ? [...HOODIE_SIZES] : [];
+
 export const categoryName = (slug: CategorySlug) =>
   CATEGORIES.find((c) => c.slug === slug)?.name ?? slug;
 
